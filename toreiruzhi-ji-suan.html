@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>トレイル値計算</title>
+<style>
+  :root{
+    --bg:#eef1f4; --surface:#ffffff; --surface2:#f4f7f9; --ink:#16212b; --muted:#5d6d7a;
+    --line:#d7e0e7; --accent:#0e7c86; --accent-ink:#ffffff; --accent-soft:#e0f2f3;
+    --warn:#c2571b; --warn-soft:#fdeee3; --good:#1d7a4f; --good-soft:#e3f3ea;
+    --track:#cfdbe3; --shadow:0 10px 30px rgba(22,33,43,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e141a; --surface:#17212b; --surface2:#1c2935; --ink:#edf3f7; --muted:#9db0bf;
+      --line:#2b3d4c; --accent:#2bb3bf; --accent-ink:#06272b; --accent-soft:#12343a;
+      --warn:#f0935c; --warn-soft:#3a2417; --good:#5cc98d; --good-soft:#173327;
+      --track:#33485a; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+    line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1020px;margin:0 auto;padding:20px 16px 40px}
+  header{margin:4px 2px 18px}
+  h1{font-size:1.55rem;line-height:1.25;margin:0 0 6px;letter-spacing:.01em}
+  header p{margin:0;color:var(--muted);font-size:.92rem}
+  .sticky-result{
+    position:sticky;top:8px;z-index:10;display:flex;align-items:baseline;gap:10px;
+    background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 16px;margin-bottom:14px;
+    box-shadow:var(--shadow);font-variant-numeric:tabular-nums;
+  }
+  .sticky-result .k{font-size:.82rem;font-weight:700;opacity:.75}
+  .sticky-result .v{font-size:1.7rem;font-weight:800;line-height:1.1}
+  .sticky-result .v small{font-size:.9rem;font-weight:700;opacity:.75}
+  .sticky-result .note{margin-left:auto;font-size:.82rem;font-weight:700;text-align:right}
+  @media (min-width:860px){ .sticky-result{display:none} }
+  .layout{display:grid;gap:16px}
+  @media (min-width:860px){
+    .layout{grid-template-columns:1.05fr .95fr;align-items:start}
+    .result-col{position:sticky;top:16px}
+    .wrap{padding-top:32px}
+    h1{font-size:1.9rem}
+  }
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px}
+  .card + .card{margin-top:16px}
+  .field{padding:14px 0;border-bottom:1px solid var(--line)}
+  .field:first-child{padding-top:2px}
+  .field:last-child{border-bottom:0;padding-bottom:2px}
+  .field-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:6px}
+  label,.field-label{font-weight:700;font-size:1rem}
+  .hint{color:var(--muted);font-size:.8rem;font-weight:400;margin-top:1px}
+  .numbox{display:flex;align-items:baseline;gap:4px;flex:none}
+  .numbox input{
+    width:92px;font:inherit;font-size:1.35rem;font-weight:700;text-align:right;
+    font-variant-numeric:tabular-nums;color:var(--ink);
+    background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;
+    padding:6px 10px;min-height:48px;appearance:textfield;-moz-appearance:textfield;
+  }
+  .numbox input::-webkit-outer-spin-button,.numbox input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .numbox input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .unit{color:var(--muted);font-size:.9rem;min-width:1.4em}
+  input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);cursor:pointer;background:transparent}
+  .range-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums;margin-top:-6px}
+
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:4px;margin:10px 0 12px}
+  .seg button{
+    font:inherit;font-weight:700;font-size:.92rem;border:0;border-radius:9px;min-height:44px;
+    background:transparent;color:var(--muted);cursor:pointer;padding:8px 6px;
+  }
+  .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    font:inherit;font-size:.92rem;font-weight:600;font-variant-numeric:tabular-nums;
+    min-height:44px;padding:8px 14px;border-radius:999px;cursor:pointer;
+    background:var(--surface2);color:var(--ink);border:1.5px solid var(--line);
+  }
+  .chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .chip:active{transform:translateY(1px)}
+  .diameter-line{margin-top:12px;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+  .diameter-line b{color:var(--ink)}
+  [hidden]{display:none!important}
+
+  .result-label{color:var(--muted);font-size:.85rem;font-weight:700;letter-spacing:.06em}
+  .result-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .result-num{font-size:4.2rem;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .result-unit{font-size:1.3rem;font-weight:700;color:var(--muted)}
+  .verdict{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;font-weight:700;font-size:.92rem;background:var(--accent-soft)}
+  .verdict.quick{background:var(--warn-soft);color:var(--warn)}
+  .verdict.road{background:var(--good-soft);color:var(--good)}
+  .verdict.stable{background:var(--accent-soft);color:var(--accent)}
+  @media (prefers-color-scheme:dark){ .verdict.stable{color:var(--accent)} }
+  .sub-results{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .sub{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .sub .k{color:var(--muted);font-size:.78rem;font-weight:700}
+  .sub .v{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
+  .sub .v small{font-size:.85rem;color:var(--muted);font-weight:700}
+  .formula{margin-top:14px;color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;word-break:break-all}
+  .formula b{color:var(--ink)}
+
+  .scale{margin-top:20px}
+  .scale-bar{position:relative;height:14px;border-radius:7px;overflow:visible;display:flex}
+  .scale-bar .z1{flex:10;background:#e8a06a;border-radius:7px 0 0 7px}
+  .scale-bar .z2{flex:5;background:#eccd8f}
+  .scale-bar .z3{flex:5;background:#7fc79b}
+  .scale-bar .z4{flex:20;background:#6fb7c4;border-radius:0 7px 7px 0}
+  .marker{position:absolute;top:-5px;width:4px;height:24px;border-radius:2px;background:var(--ink);transform:translateX(-50%);transition:left .12s ease}
+  .marker::after{content:"";position:absolute;left:50%;top:-7px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid var(--ink)}
+  .scale-ticks{position:relative;height:20px;color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums;margin-top:4px}
+  .scale-ticks span{position:absolute;transform:translateX(-50%)}
+  .scale-legend{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px;font-size:.8rem;color:var(--muted);text-align:center}
+  .scale-legend b{display:block;color:var(--ink);font-size:.85rem}
+
+  .diagram-card{padding:14px 18px 10px}
+  .diagram-card h2,.note-card h2{font-size:1rem;margin:2px 0 6px}
+  svg{width:100%;height:auto;display:block}
+  .svg-ground{stroke:var(--muted);stroke-width:2}
+  .svg-wheel{fill:none;stroke:var(--ink);stroke-width:5}
+  .svg-hub{fill:var(--ink)}
+  .svg-axis{stroke:var(--warn);stroke-width:2;stroke-dasharray:6 5}
+  .svg-fork{stroke:var(--accent);stroke-width:6;stroke-linecap:round}
+  .svg-headtube{stroke:var(--ink);stroke-width:9;stroke-linecap:round}
+  .svg-dim{stroke:var(--warn);stroke-width:2}
+  .svg-text{fill:var(--muted);font-size:12px;font-weight:700}
+  .svg-text-accent{fill:var(--warn);font-size:13px;font-weight:800}
+  .note-card p{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+  .note-card p:last-child{margin-bottom:2px}
+  .note-card .formula-def{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion:reduce){ .marker{transition:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>トレイル値計算</h1>
+    <p>ヘッドアングル・フォークオフセット・タイヤサイズの3つを入れると、その場でトレイル値が出ます。</p>
+  </header>
+
+  <div class="sticky-result" aria-hidden="true">
+    <span class="k">トレイル値</span>
+    <span class="v"><span id="stickyTrail">--</span> <small>mm</small></span>
+    <span class="note" id="stickyNote"></span>
+  </div>
+
+  <div class="layout">
+    <div class="input-col">
+      <section class="card" aria-label="入力">
+        <div class="field">
+          <div class="field-head">
+            <div>
+              <label for="headAngle">ヘッドアングル</label>
+              <div class="hint">地面に対する角度（例：72.7°）</div>
+            </div>
+            <div class="numbox">
+              <input id="headAngle" type="number" inputmode="decimal" step="0.1" min="50" max="89" value="72.7">
+              <span class="unit">°</span>
+            </div>
+          </div>
+          <input id="headAngleRange" type="range" min="68" max="76" step="0.1" value="72.7" aria-label="ヘッドアングル スライダー">
+          <div class="range-ends"><span>68°（寝ている）</span><span>76°（立っている）</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <div>
+              <label for="forkOffset">フォークオフセット</label>
+              <div class="hint">レーキとも呼ばれる値</div>
+            </div>
+            <div class="numbox">
+              <input id="forkOffset" type="number" inputmode="decimal" step="0.5" min="0" max="120" value="45">
+              <span class="unit">mm</span>
+            </div>
+          </div>
+          <input id="forkOffsetRange" type="range" min="30" max="65" step="0.5" value="45" aria-label="フォークオフセット スライダー">
+          <div class="range-ends"><span>30mm</span><span>65mm</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <div>
+              <span class="field-label" id="tireLabel">タイヤサイズ</span>
+              <div class="hint">プリセット選択、または外径を直接入力</div>
+            </div>
+          </div>
+          <div class="seg" role="group" aria-label="タイヤサイズの入力方法">
+            <button type="button" id="modePreset" aria-pressed="true">プリセット</button>
+            <button type="button" id="modeDirect" aria-pressed="false">外径を直接入力</button>
+          </div>
+
+          <div id="presetPanel">
+            <div class="chips" id="presetChips" role="group" aria-labelledby="tireLabel"></div>
+          </div>
+
+          <div id="directPanel" hidden>
+            <div class="field-head">
+              <div>
+                <label for="outerDiameter">タイヤ外径</label>
+                <div class="hint">実測値が分かればこちらが正確です</div>
+              </div>
+              <div class="numbox">
+                <input id="outerDiameter" type="number" inputmode="decimal" step="1" min="200" max="1200" value="678">
+                <span class="unit">mm</span>
+              </div>
+            </div>
+            <input id="outerDiameterRange" type="range" min="600" max="760" step="1" value="678" aria-label="タイヤ外径 スライダー">
+            <div class="range-ends"><span>600mm</span><span>760mm</span></div>
+          </div>
+
+          <p class="diameter-line" id="diameterLine"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="result-col">
+      <section class="card" aria-label="計算結果">
+        <div class="result-label">トレイル値（グラウンドトレイル）</div>
+        <div class="result-row">
+          <span class="result-num" id="trailValue">--</span>
+          <span class="result-unit">mm</span>
+        </div>
+        <span class="verdict road" id="verdict">—</span>
+
+        <div class="sub-results">
+          <div class="sub">
+            <div class="k">メカニカルトレイル</div>
+            <div class="v"><span id="mechValue">--</span> <small>mm</small></div>
+          </div>
+          <div class="sub">
+            <div class="k">タイヤ半径</div>
+            <div class="v"><span id="radiusValue">--</span> <small>mm</small></div>
+          </div>
+        </div>
+
+        <p class="formula" id="formulaLine"></p>
+
+        <div class="scale" aria-hidden="true">
+          <div class="scale-bar">
+            <div class="z1"></div><div class="z2"></div><div class="z3"></div><div class="z4"></div>
+            <div class="marker" id="scaleMarker" style="left:46%"></div>
+          </div>
+          <div class="scale-ticks">
+            <span style="left:0%">40</span>
+            <span style="left:25%">50</span>
+            <span style="left:37.5%">55</span>
+            <span style="left:50%">60</span>
+            <span style="left:75%">70</span>
+            <span style="left:100%">80</span>
+          </div>
+          <div class="scale-legend">
+            <div><b>50mm以下</b>クイック志向</div>
+            <div><b>55〜60mm</b>一般的なロード</div>
+            <div><b>60mm以上</b>安定志向</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card diagram-card" aria-label="図">
+        <h2>トレイルとは</h2>
+        <svg id="diagram" viewBox="0 0 380 270" role="img" aria-label="ステアリング軸の延長線とタイヤ接地点の距離がトレイルであることを示す図">
+          <line class="svg-ground" x1="16" y1="232" x2="364" y2="232"></line>
+          <circle class="svg-wheel" id="svgWheel" cx="205" cy="137" r="95"></circle>
+          <line class="svg-axis" id="svgAxis" x1="140" y1="18" x2="222" y2="232"></line>
+          <line class="svg-fork" id="svgFork" x1="205" y1="137" x2="158" y2="52"></line>
+          <line class="svg-headtube" id="svgHeadTube" x1="150" y1="34" x2="164" y2="74"></line>
+          <circle class="svg-hub" id="svgHub" cx="205" cy="137" r="5"></circle>
+          <circle class="svg-hub" id="svgContact" cx="205" cy="232" r="4"></circle>
+          <line class="svg-dim" id="svgDim" x1="205" y1="248" x2="222" y2="248"></line>
+          <line class="svg-dim" id="svgDimL" x1="205" y1="242" x2="205" y2="254"></line>
+          <line class="svg-dim" id="svgDimR" x1="222" y1="242" x2="222" y2="254"></line>
+          <text class="svg-text-accent" id="svgTrailText" x="213" y="266" text-anchor="middle">トレイル</text>
+          <text class="svg-text" id="svgAxisText" x="96" y="30">ステアリング軸</text>
+          <text class="svg-text" id="svgContactText" x="205" y="222" text-anchor="end">接地点&nbsp;</text>
+        </svg>
+      </section>
+
+      <section class="card note-card" aria-label="計算式と注意">
+        <h2>計算式</h2>
+        <p class="formula-def">トレイル =（タイヤ半径 × cos ヘッドアングル − フォークオフセット）÷ sin ヘッドアングル</p>
+        <p>メカニカルトレイル = トレイル × sin ヘッドアングル（ステアリング軸に垂直な距離）です。</p>
+        <p>プリセットのタイヤ外径は「リム径＋タイヤ幅×2」の近似です（700C = 622mm、650B = 584mm、26インチ = 559mm）。実際の外径はタイヤの銘柄やリム幅、空気圧で数mm変わるので、実測できる場合は「外径を直接入力」を使ってください。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // label, rim diameter (mm), tire width (mm)
+  var PRESETS = [
+    ["700×23C", 622, 23], ["700×25C", 622, 25], ["700×28C", 622, 28],
+    ["700×30C", 622, 30], ["700×32C", 622, 32], ["700×35C", 622, 35],
+    ["700×38C", 622, 38], ["700×40C", 622, 40], ["700×42C", 622, 42],
+    ["700×45C", 622, 45], ["700×47C", 622, 47],
+    ["650×42B", 584, 42], ["650×47B", 584, 47],
+    ["26×1.75", 559, 44.45], ["26×2.0", 559, 50.8]
+  ];
+
+  var state = {
+    headAngle: 72.7,
+    forkOffset: 45,
+    mode: "preset",          // "preset" | "direct"
+    presetIndex: 2,          // 700x28C
+    directDiameter: 678
+  };
+
+  function $(id){ return document.getElementById(id); }
+  var els = {
+    head: $("headAngle"), headRange: $("headAngleRange"),
+    offset: $("forkOffset"), offsetRange: $("forkOffsetRange"),
+    modePreset: $("modePreset"), modeDirect: $("modeDirect"),
+    presetPanel: $("presetPanel"), directPanel: $("directPanel"),
+    chips: $("presetChips"),
+    diameter: $("outerDiameter"), diameterRange: $("outerDiameterRange"),
+    diameterLine: $("diameterLine"),
+    trail: $("trailValue"), verdict: $("verdict"),
+    mech: $("mechValue"), radius: $("radiusValue"),
+    formula: $("formulaLine"), marker: $("scaleMarker"),
+    stickyTrail: $("stickyTrail"), stickyNote: $("stickyNote")
+  };
+
+  function presetDiameter(p){ return p[1] + p[2] * 2; }
+  function currentDiameter(){
+    return state.mode === "preset" ? presetDiameter(PRESETS[state.presetIndex]) : state.directDiameter;
+  }
+  function fmt(n, digits){
+    if (!isFinite(n)) return "--";
+    return n.toFixed(digits == null ? 1 : digits);
+  }
+  function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+
+  // Build preset chips
+  var chipButtons = PRESETS.map(function(p, i){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = p[0];
+    b.setAttribute("aria-pressed", i === state.presetIndex ? "true" : "false");
+    b.addEventListener("click", function(){
+      state.presetIndex = i;
+      chipButtons.forEach(function(c, j){ c.setAttribute("aria-pressed", j === i ? "true" : "false"); });
+      update();
+    });
+    els.chips.appendChild(b);
+    return b;
+  });
+
+  function setMode(mode){
+    state.mode = mode;
+    els.modePreset.setAttribute("aria-pressed", mode === "preset" ? "true" : "false");
+    els.modeDirect.setAttribute("aria-pressed", mode === "direct" ? "true" : "false");
+    els.presetPanel.hidden = mode !== "preset";
+    els.directPanel.hidden = mode !== "direct";
+    if (mode === "direct"){
+      // Start direct entry from the currently shown diameter.
+      state.directDiameter = Math.round(currentDiameterFromPreset());
+      els.diameter.value = state.directDiameter;
+      els.diameterRange.value = clamp(state.directDiameter, 600, 760);
+    }
+    update();
+  }
+  function currentDiameterFromPreset(){ return presetDiameter(PRESETS[state.presetIndex]); }
+  els.modePreset.addEventListener("click", function(){ setMode("preset"); });
+  els.modeDirect.addEventListener("click", function(){ setMode("direct"); });
+
+  // Pair a number input with a slider.
+  function bindPair(numEl, rangeEl, get, set){
+    numEl.addEventListener("input", function(){
+      var v = parseFloat(numEl.value);
+      if (isFinite(v)){
+        set(v);
+        rangeEl.value = clamp(v, parseFloat(rangeEl.min), parseFloat(rangeEl.max));
+      }
+      update();
+    });
+    numEl.addEventListener("change", function(){
+      // Normalise the field once editing finishes.
+      if (isFinite(get())) numEl.value = get();
+      update();
+    });
+    rangeEl.addEventListener("input", function(){
+      var v = parseFloat(rangeEl.value);
+      set(v);
+      numEl.value = v;
+      update();
+    });
+  }
+  bindPair(els.head, els.headRange,
+    function(){ return state.headAngle; },
+    function(v){ state.headAngle = v; });
+  bindPair(els.offset, els.offsetRange,
+    function(){ return state.forkOffset; },
+    function(v){ state.forkOffset = v; });
+  bindPair(els.diameter, els.diameterRange,
+    function(){ return state.directDiameter; },
+    function(v){ state.directDiameter = v; });
+
+  function verdictFor(trail){
+    if (!isFinite(trail)) return ["—", ""];
+    if (trail <= 50) return ["クイック志向（50mm以下）", "quick"];
+    if (trail < 55)  return ["ややクイック", "quick"];
+    if (trail <= 60) return ["一般的なロード（55〜60mm）", "road"];
+    if (trail <= 70) return ["安定志向（60mm以上）", "stable"];
+    return ["かなり安定志向（70mm超）", "stable"];
+  }
+
+  function updateDiagram(headDeg, trail, radiusMm){
+    var groundY = 232, contactX = 205;
+    var rPx = 95;
+    var scale = rPx / radiusMm;               // px per mm
+    var axisGroundX = contactX + trail * scale;
+    var rad = headDeg * Math.PI / 180;
+    // Steering axis: from ground point, up-left at head angle from horizontal.
+    var axisLen = 228;
+    var topX = axisGroundX - axisLen * Math.cos(rad);
+    var topY = groundY - axisLen * Math.sin(rad);
+    var hubY = groundY - rPx;
+
+    function pointOnAxis(distFromGround){
+      return [axisGroundX - distFromGround * Math.cos(rad),
+              groundY - distFromGround * Math.sin(rad)];
+    }
+    var crown = pointOnAxis(192);
+    var htTop = pointOnAxis(214), htBottom = pointOnAxis(172);
+
+    function setLine(id, x1, y1, x2, y2){
+      var el = $(id);
+      el.setAttribute("x1", x1); el.setAttribute("y1", y1);
+      el.setAttribute("x2", x2); el.setAttribute("y2", y2);
+    }
+    var wheel = $("svgWheel");
+    wheel.setAttribute("cx", contactX); wheel.setAttribute("cy", hubY); wheel.setAttribute("r", rPx);
+    var hub = $("svgHub");
+    hub.setAttribute("cx", contactX); hub.setAttribute("cy", hubY);
+    var contact = $("svgContact");
+    contact.setAttribute("cx", contactX); contact.setAttribute("cy", groundY);
+
+    setLine("svgAxis", topX, topY, axisGroundX, groundY);
+    setLine("svgFork", contactX, hubY, crown[0], crown[1]);
+    setLine("svgHeadTube", htTop[0], htTop[1], htBottom[0], htBottom[1]);
+    setLine("svgDim", contactX, 248, axisGroundX, 248);
+    setLine("svgDimL", contactX, 242, contactX, 254);
+    setLine("svgDimR", axisGroundX, 242, axisGroundX, 254);
+
+    var trailText = $("svgTrailText");
+    trailText.setAttribute("x", clamp((contactX + axisGroundX) / 2, 60, 330));
+    trailText.textContent = "トレイル " + fmt(trail) + "mm";
+
+    var axisText = $("svgAxisText");
+    axisText.setAttribute("x", clamp(topX - 108, 8, 240));
+    axisText.setAttribute("y", Math.max(16, topY + 4));
+
+    var contactText = $("svgContactText");
+    contactText.setAttribute("x", contactX - 4);
+  }
+
+  function update(){
+    var head = state.headAngle, offset = state.forkOffset;
+    var diameter = currentDiameter();
+    var radius = diameter / 2;
+
+    if (state.mode === "preset"){
+      var p = PRESETS[state.presetIndex];
+      els.diameterLine.innerHTML =
+        p[0] + "：リム径 " + p[1] + "mm ＋ タイヤ幅 " + fmt(p[2], p[2] % 1 ? 1 : 0) +
+        "mm × 2 ＝ 外径 <b>" + fmt(diameter, diameter % 1 ? 1 : 0) + "mm</b>（半径 " + fmt(radius) + "mm）";
+    } else {
+      els.diameterLine.innerHTML =
+        "外径 <b>" + fmt(diameter, diameter % 1 ? 1 : 0) + "mm</b>（半径 " + fmt(radius) + "mm）で計算中";
+    }
+
+    var valid = isFinite(head) && head > 0 && head < 90 &&
+                isFinite(offset) && isFinite(radius) && radius > 0;
+    if (!valid){
+      els.trail.textContent = "--";
+      els.mech.textContent = "--";
+      els.radius.textContent = fmt(radius);
+      els.verdict.textContent = "入力値を確認してください";
+      els.verdict.className = "verdict";
+      els.formula.textContent = "";
+      els.stickyTrail.textContent = "--";
+      els.stickyNote.textContent = "";
+      return;
+    }
+
+    var rad = head * Math.PI / 180;
+    var trail = (radius * Math.cos(rad) - offset) / Math.sin(rad);
+    var mech = trail * Math.sin(rad);
+
+    els.trail.textContent = fmt(trail);
+    els.mech.textContent = fmt(mech);
+    els.radius.textContent = fmt(radius);
+
+    var v = verdictFor(trail);
+    els.verdict.textContent = v[0];
+    els.verdict.className = "verdict " + v[1];
+    els.stickyTrail.textContent = fmt(trail);
+    els.stickyNote.textContent = v[0].replace(/（.*）$/, "");
+
+    els.formula.innerHTML =
+      "（" + fmt(radius) + " × cos " + fmt(head) + "° − " + fmt(offset, offset % 1 ? 1 : 0) +
+      "）÷ sin " + fmt(head) + "° ＝ <b>" + fmt(trail) + "mm</b>";
+
+    // Scale bar spans 40–80mm.
+    els.marker.style.left = clamp((trail - 40) / 40 * 100, 0, 100) + "%";
+
+    updateDiagram(head, trail, radius);
+  }
+
+  update();
+})();
+</script>
+</body>
+</html>
