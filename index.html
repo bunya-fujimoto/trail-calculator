@@ -89,6 +89,24 @@
   .diameter-line b{color:var(--ink)}
   [hidden]{display:none!important}
 
+  .fork-card h2{font-size:1.05rem;margin:2px 0 4px}
+  .section-intro{margin:0;color:var(--muted);font-size:.88rem}
+  .mini-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .mini-field{display:flex;flex-direction:column}
+  .mini-field label{font-size:.92rem}
+  .mini-field .numbox{margin-top:auto;padding-top:6px}
+  .mini-field .numbox input{flex:1;width:auto;min-width:0;font-size:1.15rem}
+  .mini-field .unit{flex:none;white-space:nowrap}
+  .fork-summary-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px}
+  .fork-summary{flex:1;min-width:220px;margin:0;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+  .fork-summary b{color:var(--ink)}
+  .reset-btn{
+    font:inherit;font-weight:700;font-size:.9rem;min-height:44px;padding:8px 14px;
+    border-radius:999px;cursor:pointer;background:var(--surface2);color:var(--ink);
+    border:1.5px solid var(--line);
+  }
+  .reset-btn:active{transform:translateY(1px)}
+
   .result-label{color:var(--muted);font-size:.85rem;font-weight:700;letter-spacing:.06em}
   .result-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px}
   .result-num{font-size:4.2rem;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -103,8 +121,14 @@
   .sub .k{color:var(--muted);font-size:.78rem;font-weight:700}
   .sub .v{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
   .sub .v small{font-size:.85rem;color:var(--muted);font-weight:700}
-  .formula{margin-top:14px;color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;word-break:break-all}
+  .sub .d{color:var(--muted);font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .formula{margin-top:14px;color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
   .formula b{color:var(--ink)}
+  .compare{
+    margin:12px 0 0;background:var(--accent-soft);border-radius:12px;padding:10px 14px;
+    font-size:.92rem;font-variant-numeric:tabular-nums;
+  }
+  .compare b{font-weight:800}
 
   .scale{margin-top:20px}
   .scale-bar{position:relative;height:14px;border-radius:7px;overflow:visible;display:flex}
@@ -141,7 +165,7 @@
 <div class="wrap">
   <header>
     <h1>トレイル値計算</h1>
-    <p>ヘッドアングル・フォークオフセット・タイヤサイズの3つを入れると、その場でトレイル値が出ます。</p>
+    <p>ヘッドアングル・フォークオフセット・タイヤサイズからトレイル値を計算します。フォーク長さを変更した場合の実効ヘッドアングルとトレイルの変化も出せます。</p>
   </header>
 
   <div class="sticky-result" aria-hidden="true">
@@ -156,8 +180,8 @@
         <div class="field">
           <div class="field-head">
             <div>
-              <label for="headAngle">ヘッドアングル</label>
-              <div class="hint">地面に対する角度（例：72.7°）</div>
+              <label for="headAngle">基準ヘッドアングル</label>
+              <div class="hint">フォーク変更前・地面に対する角度（例：72.7°）</div>
             </div>
             <div class="numbox">
               <input id="headAngle" type="number" inputmode="decimal" step="0.1" min="50" max="89" value="72.7">
@@ -217,11 +241,70 @@
           <p class="diameter-line" id="diameterLine"></p>
         </div>
       </section>
+
+      <section class="card fork-card" aria-labelledby="forkTitle">
+        <h2 id="forkTitle">フォーク長さの変化</h2>
+        <p class="section-intro">基準と変更後の長さ（アクスル中心〜クラウン下端、ステアリング軸に平行に測る値）を入れると、フレームの傾きから実効ヘッドアングルと変更後のトレイル値を計算します。長さだけの比較なので、オフセットとタイヤは同じ値で計算します。</p>
+
+        <div class="field">
+          <div class="field-head">
+            <div>
+              <label for="forkBase">基準フォーク長さ</label>
+              <div class="hint">現在／設計基準のフォーク</div>
+            </div>
+            <div class="numbox">
+              <input id="forkBase" type="number" inputmode="decimal" step="1" min="100" max="800" value="368">
+              <span class="unit">mm</span>
+            </div>
+          </div>
+          <input id="forkBaseRange" type="range" min="330" max="450" step="1" value="368" aria-label="基準フォーク長さ スライダー">
+          <div class="range-ends"><span>330mm</span><span>450mm</span></div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <div>
+              <label for="forkNew">変更後のフォーク長さ</label>
+              <div class="hint">交換先／比較したいフォーク</div>
+            </div>
+            <div class="numbox">
+              <input id="forkNew" type="number" inputmode="decimal" step="1" min="100" max="800" value="368">
+              <span class="unit">mm</span>
+            </div>
+          </div>
+          <input id="forkNewRange" type="range" min="330" max="450" step="1" value="368" aria-label="変更後のフォーク長さ スライダー">
+          <div class="range-ends"><span>330mm</span><span>450mm</span></div>
+        </div>
+
+        <div class="mini-fields">
+          <div class="mini-field">
+            <label for="wheelbase">ホイールベース</label>
+            <div class="hint">前後アクスル間の水平距離</div>
+            <div class="numbox">
+              <input id="wheelbase" type="number" inputmode="decimal" step="1" min="500" max="2000" value="1000">
+              <span class="unit">mm</span>
+            </div>
+          </div>
+          <div class="mini-field">
+            <label for="bbPosition">BBの水平位置</label>
+            <div class="hint">後輪軸からBBまでの水平距離</div>
+            <div class="numbox">
+              <input id="bbPosition" type="number" inputmode="decimal" step="1" min="0" max="1000" value="420">
+              <span class="unit">mm</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="fork-summary-row">
+          <p class="fork-summary" id="forkSummary"></p>
+          <button type="button" class="reset-btn" id="resetFork">変更なしに戻す</button>
+        </div>
+      </section>
     </div>
 
     <div class="result-col">
       <section class="card" aria-label="計算結果">
-        <div class="result-label">トレイル値（グラウンドトレイル）</div>
+        <div class="result-label" id="resultLabel">トレイル値（グラウンドトレイル）</div>
         <div class="result-row">
           <span class="result-num" id="trailValue">--</span>
           <span class="result-unit">mm</span>
@@ -237,9 +320,20 @@
             <div class="k">タイヤ半径</div>
             <div class="v"><span id="radiusValue">--</span> <small>mm</small></div>
           </div>
+          <div class="sub">
+            <div class="k">実効ヘッドアングル</div>
+            <div class="v"><span id="effectiveAngle">--</span> <small>°</small></div>
+            <div class="d" id="effectiveDelta">基準と同じ</div>
+          </div>
+          <div class="sub">
+            <div class="k">BB高さの変化</div>
+            <div class="v"><span id="bbChange">--</span> <small>mm</small></div>
+            <div class="d">近似値</div>
+          </div>
         </div>
 
         <p class="formula" id="formulaLine"></p>
+        <p class="compare" id="forkCompare"></p>
 
         <div class="scale" aria-hidden="true">
           <div class="scale-bar">
@@ -285,6 +379,8 @@
         <h2>計算式</h2>
         <p class="formula-def">トレイル =（タイヤ半径 × cos ヘッドアングル − フォークオフセット）÷ sin ヘッドアングル</p>
         <p>メカニカルトレイル = トレイル × sin ヘッドアングル（ステアリング軸に垂直な距離）です。</p>
+        <p>フォーク長さはトレイルの式に直接は入らず、フレームの傾きを通して効きます。傾き角 = atan（（変更後 − 基準）× sin 基準ヘッドアングル ÷ ホイールベース）、実効ヘッドアングル = 基準ヘッドアングル − 傾き角として再計算します。フォークが長くなるほどヘッドアングルは寝て、トレイルは増えます。</p>
+        <p>BB高さの変化は後輪接地点を支点とした近似（BBの水平位置 × sin 傾き角）です。ホイールベース自体の変化やタイヤの沈み込みは含みません。オフセットの違うフォークに替える場合は、上のフォークオフセットも変更後の値にしてください。</p>
         <p>プリセットのタイヤ外径は「リム径＋タイヤ幅×2」の近似です（700C = 622mm、650B = 584mm、26インチ = 559mm）。実際の外径はタイヤの銘柄やリム幅、空気圧で数mm変わるので、実測できる場合は「外径を直接入力」を使ってください。</p>
       </section>
     </div>
@@ -310,7 +406,11 @@
     forkOffset: 45,
     mode: "preset",          // "preset" | "direct"
     presetIndex: 2,          // 700x28C
-    directDiameter: 678
+    directDiameter: 678,
+    forkBase: 368,           // axle-to-crown, baseline fork
+    forkNew: 368,            // axle-to-crown, replacement fork
+    wheelbase: 1000,
+    bbPosition: 420          // horizontal distance, rear axle to BB
   };
 
   function $(id){ return document.getElementById(id); }
@@ -322,8 +422,15 @@
     chips: $("presetChips"),
     diameter: $("outerDiameter"), diameterRange: $("outerDiameterRange"),
     diameterLine: $("diameterLine"),
+    forkBase: $("forkBase"), forkBaseRange: $("forkBaseRange"),
+    forkNew: $("forkNew"), forkNewRange: $("forkNewRange"),
+    wheelbase: $("wheelbase"), bbPosition: $("bbPosition"),
+    forkSummary: $("forkSummary"), resetFork: $("resetFork"),
+    resultLabel: $("resultLabel"),
     trail: $("trailValue"), verdict: $("verdict"),
     mech: $("mechValue"), radius: $("radiusValue"),
+    effective: $("effectiveAngle"), effectiveDelta: $("effectiveDelta"),
+    bb: $("bbChange"), compare: $("forkCompare"),
     formula: $("formulaLine"), marker: $("scaleMarker"),
     stickyTrail: $("stickyTrail"), stickyNote: $("stickyNote")
   };
@@ -337,6 +444,12 @@
     return n.toFixed(digits == null ? 1 : digits);
   }
   function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+  function fmtSigned(n, digits){
+    if (!isFinite(n)) return "--";
+    var d = digits == null ? 1 : digits;
+    if (Math.abs(n) < Math.pow(10, -d) / 2) return "±" + (0).toFixed(d);
+    return (n > 0 ? "+" : "−") + Math.abs(n).toFixed(d);
+  }
 
   // Build preset chips
   var chipButtons = PRESETS.map(function(p, i){
@@ -372,13 +485,15 @@
   els.modePreset.addEventListener("click", function(){ setMode("preset"); });
   els.modeDirect.addEventListener("click", function(){ setMode("direct"); });
 
-  // Pair a number input with a slider.
+  // Pair a number input with a slider (slider optional).
   function bindPair(numEl, rangeEl, get, set){
     numEl.addEventListener("input", function(){
       var v = parseFloat(numEl.value);
       if (isFinite(v)){
         set(v);
-        rangeEl.value = clamp(v, parseFloat(rangeEl.min), parseFloat(rangeEl.max));
+        if (rangeEl) rangeEl.value = clamp(v, parseFloat(rangeEl.min), parseFloat(rangeEl.max));
+      } else {
+        set(NaN);
       }
       update();
     });
@@ -387,12 +502,14 @@
       if (isFinite(get())) numEl.value = get();
       update();
     });
-    rangeEl.addEventListener("input", function(){
-      var v = parseFloat(rangeEl.value);
-      set(v);
-      numEl.value = v;
-      update();
-    });
+    if (rangeEl){
+      rangeEl.addEventListener("input", function(){
+        var v = parseFloat(rangeEl.value);
+        set(v);
+        numEl.value = v;
+        update();
+      });
+    }
   }
   bindPair(els.head, els.headRange,
     function(){ return state.headAngle; },
@@ -403,6 +520,26 @@
   bindPair(els.diameter, els.diameterRange,
     function(){ return state.directDiameter; },
     function(v){ state.directDiameter = v; });
+  bindPair(els.forkBase, els.forkBaseRange,
+    function(){ return state.forkBase; },
+    function(v){ state.forkBase = v; });
+  bindPair(els.forkNew, els.forkNewRange,
+    function(){ return state.forkNew; },
+    function(v){ state.forkNew = v; });
+  bindPair(els.wheelbase, null,
+    function(){ return state.wheelbase; },
+    function(v){ state.wheelbase = v; });
+  bindPair(els.bbPosition, null,
+    function(){ return state.bbPosition; },
+    function(v){ state.bbPosition = v; });
+
+  els.resetFork.addEventListener("click", function(){
+    if (!isFinite(state.forkBase)) return;
+    state.forkNew = state.forkBase;
+    els.forkNew.value = state.forkNew;
+    els.forkNewRange.value = clamp(state.forkNew, 330, 450);
+    update();
+  });
 
   function verdictFor(trail){
     if (!isFinite(trail)) return ["—", ""];
@@ -484,21 +621,75 @@
       els.trail.textContent = "--";
       els.mech.textContent = "--";
       els.radius.textContent = fmt(radius);
+      els.effective.textContent = "--";
+      els.effectiveDelta.textContent = "—";
+      els.bb.textContent = "--";
+      els.resultLabel.textContent = "トレイル値（グラウンドトレイル）";
       els.verdict.textContent = "入力値を確認してください";
       els.verdict.className = "verdict";
       els.formula.textContent = "";
+      els.compare.textContent = "";
+      els.forkSummary.textContent = "基準ヘッドアングル・オフセット・タイヤサイズの入力値を確認してください。";
       els.stickyTrail.textContent = "--";
       els.stickyNote.textContent = "";
       return;
     }
 
-    var rad = head * Math.PI / 180;
-    var trail = (radius * Math.cos(rad) - offset) / Math.sin(rad);
-    var mech = trail * Math.sin(rad);
+    // Fork-length change: the frame pitches about the rear contact patch.
+    // A longer fork lifts the front, slackening the effective head angle.
+    var forkDelta = state.forkNew - state.forkBase;
+    var geometryValid = isFinite(state.forkBase) && state.forkBase > 0 &&
+                        isFinite(state.forkNew) && state.forkNew > 0 &&
+                        isFinite(state.wheelbase) && state.wheelbase > 0;
+    var pitchDeg = 0;
+    if (geometryValid){
+      pitchDeg = Math.atan(forkDelta * Math.sin(head * Math.PI / 180) / state.wheelbase) * 180 / Math.PI;
+    }
+    var effectiveHead = head - pitchDeg;
 
+    if (effectiveHead <= 0 || effectiveHead >= 90){
+      els.trail.textContent = "--";
+      els.mech.textContent = "--";
+      els.radius.textContent = fmt(radius);
+      els.effective.textContent = fmt(effectiveHead, 2);
+      els.effectiveDelta.textContent = "基準から " + fmtSigned(-pitchDeg, 2) + "°";
+      els.bb.textContent = "--";
+      els.resultLabel.textContent = "トレイル値（グラウンドトレイル）";
+      els.verdict.textContent = "入力値を確認してください";
+      els.verdict.className = "verdict";
+      els.formula.textContent = "";
+      els.compare.textContent = "フォーク長さの変化が大きすぎて、実効ヘッドアングルが計算範囲外になっています。";
+      els.forkSummary.textContent = "フォーク長さとホイールベースの入力値を確認してください。";
+      els.stickyTrail.textContent = "--";
+      els.stickyNote.textContent = "";
+      return;
+    }
+
+    function trailFor(angleDeg){
+      var r = angleDeg * Math.PI / 180;
+      return (radius * Math.cos(r) - offset) / Math.sin(r);
+    }
+    var baseTrail = trailFor(head);
+    var trail = trailFor(effectiveHead);
+    var mech = trail * Math.sin(effectiveHead * Math.PI / 180);
+    var changed = geometryValid && Math.abs(forkDelta) > 0.0001;
+
+    var bbValid = isFinite(state.bbPosition) && state.bbPosition >= 0;
+    var bbDelta = (geometryValid && bbValid)
+      ? state.bbPosition * Math.sin(pitchDeg * Math.PI / 180)
+      : NaN;
+
+    els.resultLabel.textContent = changed
+      ? "変更後トレイル値（グラウンドトレイル）"
+      : "トレイル値（グラウンドトレイル）";
     els.trail.textContent = fmt(trail);
     els.mech.textContent = fmt(mech);
     els.radius.textContent = fmt(radius);
+    els.effective.textContent = fmt(effectiveHead, 2);
+    els.effectiveDelta.textContent = changed
+      ? "基準から " + fmtSigned(-pitchDeg, 2) + "°"
+      : "基準と同じ";
+    els.bb.textContent = fmtSigned(bbDelta);
 
     var v = verdictFor(trail);
     els.verdict.textContent = v[0];
@@ -507,13 +698,37 @@
     els.stickyNote.textContent = v[0].replace(/（.*）$/, "");
 
     els.formula.innerHTML =
-      "（" + fmt(radius) + " × cos " + fmt(head) + "° − " + fmt(offset, offset % 1 ? 1 : 0) +
-      "）÷ sin " + fmt(head) + "° ＝ <b>" + fmt(trail) + "mm</b>";
+      (changed ? "変更後：" : "") +
+      "（" + fmt(radius) + " × cos " + fmt(effectiveHead, 2) + "° − " + fmt(offset, offset % 1 ? 1 : 0) +
+      "）÷ sin " + fmt(effectiveHead, 2) + "° ＝ <b>" + fmt(trail) + "mm</b>";
+
+    if (!geometryValid){
+      els.compare.textContent = "フォーク長さ・ホイールベースの入力値を確認してください（長さの変化は反映していません）。";
+      els.forkSummary.textContent = "フォーク長さとホイールベースに正の値を入れてください。";
+    } else if (!changed){
+      els.compare.innerHTML =
+        "フォーク長さの変化なし（<b>" + fmt(state.forkBase, state.forkBase % 1 ? 1 : 0) +
+        "mm</b>）・基準トレイル <b>" + fmt(baseTrail) + "mm</b>";
+      els.forkSummary.textContent =
+        "変更後のフォーク長さを変えると、実効ヘッドアングルとトレイル値が再計算されます。";
+    } else {
+      els.compare.innerHTML =
+        "フォーク <b>" + fmt(state.forkBase, state.forkBase % 1 ? 1 : 0) + " → " +
+        fmt(state.forkNew, state.forkNew % 1 ? 1 : 0) + "mm</b>（" + fmtSigned(forkDelta) +
+        "mm）／トレイル <b>" + fmt(baseTrail) + " → " + fmt(trail) + "mm</b>（" +
+        fmtSigned(trail - baseTrail) + "mm）";
+      els.forkSummary.innerHTML =
+        "<b>" + fmt(Math.abs(forkDelta)) + "mm " + (forkDelta > 0 ? "長く" : "短く") +
+        "なる</b>とフレームは約 " + fmt(Math.abs(pitchDeg), 2) + "° " +
+        (forkDelta > 0 ? "後ろへ傾き" : "前へ傾き") + "、ヘッドアングルは " +
+        fmt(head, 2) + "° → <b>" + fmt(effectiveHead, 2) + "°</b>（" +
+        fmtSigned(-pitchDeg, 2) + "°）になります。";
+    }
 
     // Scale bar spans 40–80mm.
     els.marker.style.left = clamp((trail - 40) / 40 * 100, 0, 100) + "%";
 
-    updateDiagram(head, trail, radius);
+    updateDiagram(effectiveHead, trail, radius);
   }
 
   update();
